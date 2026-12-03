@@ -21,6 +21,15 @@ $games = $this->games ?? [];
         <option value="3" selected><?php echo Text::_('COM_YMMUDECHESS_LEVEL_MEDIUM'); ?></option>
         <option value="8"><?php echo Text::_('COM_YMMUDECHESS_LEVEL_HARD'); ?></option>
       </select>
+      <label for="ymmudechess-tc"><?php echo Text::_('COM_YMMUDECHESS_TIME_CONTROL'); ?></label>
+      <select id="ymmudechess-tc" name="tc">
+        <option value="60"><?php echo Text::_('COM_YMMUDECHESS_TC_60'); ?></option>
+        <option value="30"><?php echo Text::_('COM_YMMUDECHESS_TC_30'); ?></option>
+        <option value="10" selected><?php echo Text::_('COM_YMMUDECHESS_TC_10'); ?></option>
+        <option value="5"><?php echo Text::_('COM_YMMUDECHESS_TC_5'); ?></option>
+        <option value="1"><?php echo Text::_('COM_YMMUDECHESS_TC_1'); ?></option>
+        <option value="0"><?php echo Text::_('COM_YMMUDECHESS_TC_UNLIMITED'); ?></option>
+      </select>
       <button type="submit" class="ymmudechess-btn"><?php echo Text::_('COM_YMMUDECHESS_PLAY_VS_BOT'); ?></button>
     </form>
   </div>

@@ -79,6 +79,7 @@ class GameController extends BaseController
         $userId = (int) $app->getIdentity()->id;
         $type   = (string) $app->getInput()->getCmd('type', 'bot');
         $level  = max(1, min(20, (int) $app->getInput()->getInt('level', 3)));
+        $tc = $this->model->sanitizeTc((string) $app->getInput()->getCmd('tc', '0'));
 
         if ($type === 'human') {
             if ($userId === 0) {
@@ -87,9 +88,9 @@ class GameController extends BaseController
                 return;
             }
 
-            $id = $this->model->createHumanGame($userId);
+            $id = $this->model->createHumanGame($userId, $tc);
         } else {
-            $id = $this->model->createBotGame($userId, $level);
+            $id = $this->model->createBotGame($userId, $level, $tc);
         }
 
         $game = $this->model->getGame($id);

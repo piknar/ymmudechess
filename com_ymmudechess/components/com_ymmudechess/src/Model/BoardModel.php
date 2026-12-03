@@ -69,7 +69,7 @@ class BoardModel extends BaseDatabaseModel
         return (int) $db->loadResult();
     }
 
-    public function createBotGame(int $userId, int $level = 3): int
+    public function createBotGame(int $userId, int $level = 3, int $tcMin = 0): int
     {
         $now = $this->now();
         $game = (object) [
@@ -89,6 +89,11 @@ class BoardModel extends BaseDatabaseModel
             'bot_level'       => $level,
             'time_control'    => 'unlimited',
             'created_by'      => $userId,
+            'tc_min'          => $tcMin,
+            'inc_s'           => $this->incrementFor($tcMin),
+            'white_ms'        => $tcMin > 0 ? $tcMin * 60000 : 0,
+            'black_ms'        => $tcMin > 0 ? $tcMin * 60000 : 0,
+            'last_move_at'    => null,
             'created'         => $now,
             'modified'        => $now,
             'checked_out'     => 0,
@@ -100,7 +105,7 @@ class BoardModel extends BaseDatabaseModel
         return (int) $game->id;
     }
 
-    public function createHumanGame(int $userId): int
+    public function createHumanGame(int $userId, int $tcMin = 0): int
     {
         if ($userId === 0) {
             return 0;
@@ -124,6 +129,11 @@ class BoardModel extends BaseDatabaseModel
             'bot_level'       => 3,
             'time_control'    => 'unlimited',
             'created_by'      => $userId,
+            'tc_min'          => $tcMin,
+            'inc_s'           => $this->incrementFor($tcMin),
+            'white_ms'        => $tcMin > 0 ? $tcMin * 60000 : 0,
+            'black_ms'        => $tcMin > 0 ? $tcMin * 60000 : 0,
+            'last_move_at'    => null,
             'created'         => $now,
             'modified'        => $now,
             'checked_out'     => 0,
@@ -190,6 +200,22 @@ class BoardModel extends BaseDatabaseModel
         $db->setQuery($q);
         $moves = $db->loadObjectList() ?: [];
 
+        // Fischer clock state; finalize flag fall lazily on poll.
+        $clocks = ['tc_min' => (int) $game->tc_min, 'inc_s' => (int) $game->inc_s,
+            'white_ms' => (int) $game->white_ms, 'black_ms' => (int) $game->black_ms];
+
+        if ($clocks['tc_min'] > 0 && $game->status === 'active' && $game->last_move_at) {
+            $turn = explode(' ', $game->current_fen)[1] ?? 'w';
+            $key  = $turn === 'w' ? 'white_ms' : 'black_ms';
+            $left = $clocks[$key] - $this->elapsedSeconds($game->last_move_at) * 1000;
+            $clocks[$key] = max(0, $left);
+
+            if ($left <= 0) {
+                $game->result = $this->finalizeFlag($game, $turn);
+                $game->status = 'finished';
+            }
+        }
+
         return [
             'ok'       => true,
             'id'       => (int) $game->id,
@@ -203,6 +229,7 @@ class BoardModel extends BaseDatabaseModel
             'black_user_id' => (int) $game->black_user_id,
             'moves'    => $moves,
             'move_count' => $this->getMoveCount($gameId),
+            'clock'    => $clocks,
             'my_user_id' => $userId,
         ];
     }
@@ -233,6 +260,24 @@ class BoardModel extends BaseDatabaseModel
         if ($game->type === 'human') {
             if ($playerId === 0 || $playerId !== (int) $userId) {
                 return ['ok' => false, 'error' => 'It is not your turn in this game.', 'code' => 403];
+            }
+        }
+
+        // --- Fischer clock: deduct elapsed and catch flag fall ---
+        $tcOn    = (int) $game->tc_min > 0;
+        $elapsed = $this->elapsedSeconds($game->last_move_at);
+        $nowSql  = $this->now();
+        $db      = $this->getDbo();
+
+        if ($tcOn && $game->last_move_at) {
+            $moverMs = (int) ($turn === 'w' ? $game->white_ms : $game->black_ms) - $elapsed * 1000;
+
+            if ($moverMs <= 0) {
+                $result   = $this->finalizeFlag($game, $turn);
+
+                return ['ok' => true, 'id' => $gameId, 'status' => 'finished', 'result' => $result,
+                    'reason' => 'timeout', 'current_fen' => $fen, 'turn' => $turn,
+                    'moves' => [], 'move_count' => $this->getMoveCount($gameId)];
             }
         }
 
@@ -301,6 +346,24 @@ class BoardModel extends BaseDatabaseModel
             return ['ok' => false, 'error' => $e->getMessage(), 'code' => 500];
         }
 
+        if ($tcOn) {
+            $incMs   = (int) $game->inc_s * 1000;
+            $whiteMs = (int) $game->white_ms;
+            $blackMs = (int) $game->black_ms;
+
+            if ($turn === 'w') {
+                $whiteMs = ($game->last_move_at ? $whiteMs - $elapsed * 1000 : $whiteMs) + $incMs;
+            } else {
+                $blackMs = ($game->last_move_at ? $blackMs - $elapsed * 1000 : $blackMs) + $incMs;
+            }
+
+            $db->updateObject(
+                '#__ymmudechess_games',
+                (object) ['id' => $gameId, 'white_ms' => max(0, $whiteMs), 'black_ms' => max(0, $blackMs), 'last_move_at' => $nowSql],
+                'id'
+            );
+        }
+
         if ($stmt['over']) {
             $this->awardWall3t($game, $result);
         }
@@ -317,6 +380,9 @@ class BoardModel extends BaseDatabaseModel
             'turn'        => $turn === 'w' ? 'b' : 'w',
             'moves'       => [$this->getMoveAfterInsert((int) $move->id)],
             'move_count'  => $this->getMoveCount($gameId),
+            'clock'       => ['tc_min' => (int) $game->tc_min, 'inc_s' => (int) $game->inc_s,
+                'white_ms' => $tcOn ? max(0, $whiteMs) : (int) $game->white_ms,
+                'black_ms' => $tcOn ? max(0, $blackMs) : (int) $game->black_ms],
         ];
     }
 
@@ -354,6 +420,57 @@ class BoardModel extends BaseDatabaseModel
      * Human-vs-human decisive games only; 5 rewarded games/day per user.
      * Failures are swallowed so rewards never break gameplay.
      */
+    public function sanitizeTc(string $raw): int
+    {
+        $allowed = [0, 1, 5, 10, 30, 60];
+
+        return in_array((int) $raw, $allowed, true) ? (int) $raw : 0;
+    }
+
+    private function incrementFor(int $tcMin): int
+    {
+        static $map = [1 => 2, 5 => 5, 10 => 10, 30 => 20, 60 => 30];
+
+        return $map[$tcMin] ?? 0;
+    }
+
+    private function elapsedSeconds(?string $since): int
+    {
+        if (!$since) {
+            return 0;
+        }
+
+        try {
+            $d = \Joomla\CMS\Factory::getDate($since);
+
+            return max(0, time() - $d->toUnix());
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+
+    private function finalizeFlag(object $game, string $moverColor): string
+    {
+        $db     = $this->getDbo();
+        $result = $moverColor === 'w' ? '0-1' : '1-0';
+        $key    = $moverColor === 'w' ? 'white_ms' : 'black_ms';
+
+        $q = $db->getQuery(true)
+            ->update($db->quoteName('#__ymmudechess_games'))
+            ->set($db->quoteName('status') . ' = ' . $db->quote('finished'))
+            ->set($db->quoteName('result') . ' = ' . $db->quote($result))
+            ->set($db->quoteName($key) . ' = 0')
+            ->set($db->quoteName('modified') . ' = ' . $db->quote($this->now()))
+            ->where($db->quoteName('id') . ' = ' . (int) $game->id);
+        $db->setQuery($q);
+        $db->execute();
+
+        $this->updateStatsAfterResult($game, $result);
+        $this->awardWall3t($game, $result);
+
+        return $result;
+    }
+
     private function awardWall3t(object $game, string $result): void
     {
         try {

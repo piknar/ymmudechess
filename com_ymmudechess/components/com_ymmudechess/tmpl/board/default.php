@@ -44,6 +44,10 @@ $shareUrl = $this->shareUrl ?? '';
     </div>
   <?php endif; ?>
 
+  <div class="ymmudechess-clocks" id="ymmudechess-clocks">
+    <div class="ymm-clock" id="ymm-clock-b"><span class="ymm-clock-time" id="ymm-clock-time-b">--:--</span></div>
+    <div class="ymm-clock" id="ymm-clock-w"><span class="ymm-clock-time" id="ymm-clock-time-w">--:--</span></div>
+  </div>
   <div class="ymmudechess-board-wrap">
     <div id="ymmudechess-board"></div>
   </div>

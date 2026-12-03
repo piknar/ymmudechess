@@ -32,11 +32,12 @@ class DisplayController extends BaseController
         if ($view === 'board' && $input->getInt('new') === 1) {
             $type   = $input->getCmd('type', 'bot');
             $level  = max(1, min(20, (int) $input->getInt('level', 3)));
-            $userId = (int) $app->getIdentity()->id;
+                        $userId = (int) $app->getIdentity()->id;
 
             /** @var \Ymmude\Component\Chess\Site\Model\BoardModel $model */
             $model = $this->getModel('Board', 'Site', ['ignore_request' => true]);
-            $id = $type === 'human' ? $model->createHumanGame($userId) : $model->createBotGame($userId, $level);
+            $tc = $model->sanitizeTc((string) $input->getCmd('tc', '0'));
+            $id = $type === 'human' ? $model->createHumanGame($userId, $tc) : $model->createBotGame($userId, $level, $tc);
 
             if ($id === 0) {
                 throw new \RuntimeException(Text::_('COM_YMMUDECHESS_ERROR_LOGIN_REQUIRED'), 403);
