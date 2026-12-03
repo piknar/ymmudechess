@@ -4,15 +4,18 @@ namespace Ymmude\Component\Chess\Site\View\Games;
 
 \defined('_JEXEC') or die;
 
-use Joomla\CMS\Document\DocumentAwareInterface;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
 use Joomla\CMS\Session\Session;
 use Joomla\CMS\Uri\Uri;
 
-class HtmlView extends BaseHtmlView implements DocumentAwareInterface
+class HtmlView extends BaseHtmlView
 {
     public function display($tpl = null)
     {
+        if (!($this->getDocument() instanceof \Joomla\CMS\Document\HtmlDocument)) {
+            return;
+        }
+
         /** @var \Ymmude\Component\Chess\Site\Model\GamesModel $model */
         $model = $this->getModel();
         $this->games = $model->getRecentGames(20);

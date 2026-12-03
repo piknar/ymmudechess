@@ -11,9 +11,21 @@ use Joomla\CMS\Router\Route;
 
 class DisplayController extends BaseController
 {
+    private const TASK_MAP = ['poll' => 1, 'move' => 1, 'create' => 1, 'action' => 1];
+
     public function display($cachable = false, $urlparams = [])
     {
         $input = $this->input;
+        $task  = (string) $input->getCmd('task', '');
+
+        if (isset(self::TASK_MAP[$task])) {
+            $app   = Factory::getApplication();
+            $ajax  = new GameController([], null, $app, $input);
+            $ajax->{$task}();
+
+            return;
+        }
+
         $view  = $input->getCmd('view', 'games');
         $app   = Factory::getApplication();
 
@@ -36,6 +48,7 @@ class DisplayController extends BaseController
         }
 
         $viewObj = $this->getView($view, 'html');
+        $viewObj->setDocument($app->getDocument());
 
         if ($view === 'board') {
             $model = $this->getModel('Board', 'Site', ['ignore_request' => true]);
@@ -46,11 +59,6 @@ class DisplayController extends BaseController
         }
 
         $viewObj->setModel($model, true);
-
-        if (method_exists($viewObj, 'setDocument')) {
-            $viewObj->setDocument($app->getDocument());
-        }
-
         $viewObj->display();
     }
 }

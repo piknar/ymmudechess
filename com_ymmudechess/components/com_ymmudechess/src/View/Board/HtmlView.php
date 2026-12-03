@@ -6,17 +6,20 @@ namespace Ymmude\Component\Chess\Site\View\Board;
 
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
-use Joomla\CMS\Document\DocumentAwareInterface;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Session\Session;
 use Joomla\CMS\Uri\Uri;
 use Ymmude\Component\Chess\Site\Helper\ChessRules;
 
-class HtmlView extends BaseHtmlView implements DocumentAwareInterface
+class HtmlView extends BaseHtmlView
 {
     public function display($tpl = null)
     {
+        if (!($this->getDocument() instanceof \Joomla\CMS\Document\HtmlDocument)) {
+            return;
+        }
+
         $app    = Factory::getApplication();
         $input  = $app->getInput();
         $id     = (int) $input->getInt('id', 0);

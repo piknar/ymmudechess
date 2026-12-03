@@ -188,22 +188,39 @@
             return;
         }
 
+        window.__dbg = window.__dbg || {};
+        window.__dbg.canMove = canMove();
+        window.__dbg.myColor = myColor;
+        window.__dbg.turn = chess ? turnFromFen(chess.fen()) : null;
+        window.__dbg.cfgStatus = cfg.status;
+        window.__dbg.boardSet = !!board;
         try {
             if (canMove()) {
-                board.enableMoveInput(handleMoveInput, myColor === 'w' ? COLOR.white : COLOR.black);
+                if (!window.__moveInputOn) {
+                    board.enableMoveInput(handleMoveInput, myColor === 'w' ? COLOR.white : COLOR.black);
+                    window.__moveInputOn = true;
+                }
+                window.__dbg.enabled = true;
             } else {
-                board.disableMoveInput();
+                if (window.__moveInputOn) {
+                    board.disableMoveInput();
+                    window.__moveInputOn = false;
+                }
+                window.__dbg.enabled = false;
             }
         } catch (e) {
-            try {
-                board.disableMoveInput();
-            } catch (e2) {}
+            window.__dbg.err = String(e);
         }
 
         updateStatus();
     }
 
     function handleMoveInput(event) {
+        (window.__evlog = window.__evlog || []).push('EVT:' + event.type + ':' + (event.squareFrom || event.square || '') + '>' + (event.squareTo || ''));
+        if (event.type === 'moveInputStarted' || event.type === 'validateMoveInput' || event.type === 'moveInputCanceled') {
+            return true;
+        }
+
         if (event.type !== 'moveInputFinished' || !event.squareFrom || !event.squareTo) {
             return false;
         }
@@ -499,6 +516,7 @@
         const Chess = ChessJsModule.Chess;
 
         chess = new Chess(cfg.currentFen || cfg.initialFen || ChessModule.FEN.start);
+        window.__moveInputOn = false;
         board = new ChessModule.Chessboard(document.getElementById('ymmudechess-board'), {
             position: chess.fen(),
             orientation: orientation === 'b' ? COLOR.black : COLOR.white,

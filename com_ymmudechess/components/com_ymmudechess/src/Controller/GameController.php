@@ -17,16 +17,31 @@ class GameController extends BaseController
 
     public function __construct($config = [], ?\Joomla\CMS\MVC\Factory\MVCFactoryInterface $factory = null, ?\Joomla\CMS\Application\CMSApplicationInterface $app = null, ?\Joomla\Input\Input $input = null)
     {
-        parent::__construct($config, $factory, $app, $input);
-        $this->model = $this->getModel('Board', 'Site', ['ignore_request' => true]);
+        try {
+            parent::__construct($config, $factory, $app, $input);
+            $this->model = $this->getModel('Board', 'Site', ['ignore_request' => true]);
+
+            if (!$this->model instanceof BoardModel) {
+                $this->model = new BoardModel(['ignore_request' => true]);
+            }
+        } catch (\Throwable $e) {
+            file_put_contents('/tmp/chess_ctor_err.log', date('c').' '.$e->getMessage().' in '.$e->getFile().':'.$e->getLine()."
+".$e->getTraceAsString()."
+
+", FILE_APPEND);
+            throw $e;
+        }
     }
 
     private function respond(array $data): void
     {
+        if (!headers_sent()) {
+            header('Content-Type: application/json; charset=utf-8');
+            header('Cache-Control: no-store, no-cache, must-revalidate');
+        }
+
+        echo json_encode($data);
         $app = Factory::getApplication();
-        $app->setHeader('Content-Type', 'application/json; charset=utf-8');
-        $app->setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-        $app->setBody(json_encode($data));
         $app->close();
     }
 
@@ -133,6 +148,19 @@ class GameController extends BaseController
     }
 
     public function poll(): void
+    {
+        try {
+            $this->pollInner();
+        } catch (\Throwable $e) {
+            file_put_contents('/tmp/chess_poll_err.log', date('c').' '.$e->getMessage()."
+".$e->getTraceAsString()."
+
+", FILE_APPEND);
+            throw $e;
+        }
+    }
+
+    private function pollInner(): void
     {
         $app    = Factory::getApplication();
         $gameId = (int) $app->getInput()->getInt('id');
