@@ -1,21 +1,27 @@
 {
-    "name": "mod_ymmudechess",
+    "name": "com_ymmudechess",
     "version": "1.0.0",
     "assets": [
         {
-            "name": "mod_ymmudechess.style",
+            "name": "com_ymmudechess.site",
             "type": "style",
-            "uri": "mod_ymmudechess/mod_ymmudechess.css",
-            "version": "1.0.1"
+            "uri": "com_ymmudechess/site.css",
+            "version": "1.0.4"
         },
         {
-            "name": "mod_ymmudechess.script",
+            "name": "com_ymmudechess.chessboard",
+            "type": "style",
+            "uri": "com_ymmudechess/vendor/cm-chessboard/assets/chessboard.css",
+            "version": "1.0.4"
+        },
+        {
+            "name": "com_ymmudechess.board",
             "type": "script",
-            "uri": "mod_ymmudechess/mod_ymmudechess.js",
+            "uri": "com_ymmudechess/board.js",
             "dependencies": [
                 "core"
             ],
-            "version": "1.0.1"
+            "version": "1.0.4"
         }
     ]
 }

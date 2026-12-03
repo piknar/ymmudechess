@@ -18,6 +18,7 @@
     let polling = false;
     let thinking = false;
     let pollTimer = null;
+    let clkW = null, clkB = null, clkBase = 0, clkTurn = 'w', clkOn = false;
     let stockfishWorker = null;
     let sfResolve = null;
     let sfBest = null;
@@ -31,6 +32,69 @@
             el.textContent = text;
         }
     }
+
+    function fmtClock(ms) {
+        ms = Math.max(0, ms);
+        const s = Math.floor(ms / 1000);
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        const base = m + ':' + String(r).padStart(2, '0');
+
+        return ms < 20000 ? base + '.' + Math.floor((ms % 1000) / 100) : base;
+    }
+
+    function renderClock() {
+        if (!clkOn) {
+            return;
+        }
+
+        const wrap = document.getElementById('ymmudechess-clocks');
+
+        if (wrap) {
+            wrap.classList.add('on');
+        }
+
+        const running = cfg.status === 'active';
+        const dt = running ? performance.now() - clkBase : 0;
+        const ew = document.getElementById('ymm-clock-time-w');
+        const eb = document.getElementById('ymm-clock-time-b');
+
+        if (ew) {
+            ew.textContent = fmtClock(clkW - (clkTurn === 'w' ? dt : 0));
+        }
+
+        if (eb) {
+            eb.textContent = fmtClock(clkB - (clkTurn === 'b' ? dt : 0));
+        }
+
+        const cw = document.getElementById('ymm-clock-w');
+        const cb = document.getElementById('ymm-clock-b');
+
+        if (cw) {
+            cw.classList.toggle('active', running && clkTurn === 'w');
+        }
+
+        if (cb) {
+            cb.classList.toggle('active', running && clkTurn === 'b');
+        }
+    }
+
+    function syncClock(d) {
+        const t = d && d.clock;
+
+        if (!t || !(t.tc_min > 0)) {
+            return;
+        }
+
+        clkOn = true;
+        clkW = t.white_ms;
+        clkB = t.black_ms;
+        clkTurn = d.turn || 'w';
+        clkBase = performance.now();
+        renderClock();
+    }
+
+    setInterval(renderClock, 250);
 
     function endpoint(task, query) {
         let url = root + '?option=com_ymmudechess&task=game.' + task;
@@ -282,6 +346,7 @@
         if (response && response.ok && response.current_fen) {
             cfg.status = response.status;
             cfg.currentFen = response.current_fen;
+            if (response.clock) syncClock(response);
             pollAfter = response.move_count || 0;
             refreshFromFen(response.current_fen, true);
         } else {
@@ -310,6 +375,7 @@
             }
 
             cfg.status = data.status;
+            if (data.clock) syncClock(data);
             cfg.type = data.type;
 
             if (data.current_fen) {

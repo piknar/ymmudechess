@@ -1,3 +1,4 @@
+@import url('../vendor/cm-chessboard/assets/chessboard.css');
 .ymmudechess-hidden { display: none !important; }
 
 .ymmudechess-board-wrap {
@@ -123,3 +124,8 @@
   border: 1px solid #d1d5db;
   border-radius: 6px;
 }
+
+.ymmudechess-clocks{display:none;justify-content:center;gap:14px;margin:10px 0}
+.ymmudechess-clocks.on{display:flex}
+.ymm-clock{padding:6px 16px;border-radius:8px;background:#f5efe0;font-size:1.35rem;font-weight:700;font-family:monospace;color:#222}
+.ymm-clock.active{outline:3px solid #b8860b;background:#fff8e1}
