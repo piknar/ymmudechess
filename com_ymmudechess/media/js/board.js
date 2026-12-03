@@ -1,0 +1,535 @@
+'use strict';
+
+(() => {
+    const cfg = Joomla.getOptions('com_ymmudechess.board');
+    if (!cfg || !cfg.gameId) {
+        return;
+    }
+
+    const root = cfg.root || '';
+    let chess;
+    let board;
+    let COLOR = null;
+    let myColor = cfg.playerColor || null;
+    const orientation = cfg.orientation || 'w';
+    let pollAfter = 0;
+    let loadedMoveCount = -1;
+    let moveList = [];
+    let polling = false;
+    let thinking = false;
+    let pollTimer = null;
+    let stockfishWorker = null;
+    let sfResolve = null;
+    let sfBest = null;
+
+    const statusEl = () => document.getElementById('ymmudechess-status');
+    const movesBody = () => document.getElementById('ymmudechess-moves-body');
+
+    function setStatus(text) {
+        const el = statusEl();
+        if (el) {
+            el.textContent = text;
+        }
+    }
+
+    function endpoint(task, query) {
+        let url = root + '?option=com_ymmudechess&task=game.' + task;
+
+        if (task !== 'poll' && task !== 'create' && (!query || query.indexOf('id=') === -1)) {
+            url += '&id=' + encodeURIComponent(cfg.gameId);
+        }
+
+        if (query) {
+            url += query;
+        }
+
+        return url;
+    }
+
+    async function request(task, options) {
+        const opts = options || {};
+        const headers = {
+            'X-Requested-With': 'XMLHttpRequest',
+        };
+
+        if (opts.token) {
+            headers['X-CSRF-Token'] = cfg.csrfToken;
+        }
+
+        if (opts.body !== undefined) {
+            headers['Content-Type'] = 'application/json';
+        }
+
+        const response = await fetch(endpoint(task, opts.query), {
+            method: opts.method || 'GET',
+            credentials: 'same-origin',
+            headers,
+            body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+        });
+
+        return response.json();
+    }
+
+    function uciFrom(square) {
+        if (!square || square.length < 2) {
+            return null;
+        }
+
+        return square.toLowerCase();
+    }
+
+    function legalMove(from, to) {
+        if (!chess) {
+            return false;
+        }
+
+        const fromUci = uciFrom(from);
+        const toUci = uciFrom(to);
+
+        if (!fromUci || !toUci) {
+            return false;
+        }
+
+        try {
+            const moves = chess.moves({ square: fromUci, verbose: true });
+
+            return moves.some((m) => m.to === toUci);
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function turnFromFen(fen) {
+        return (fen || '').split(' ')[1] || 'w';
+    }
+
+    function refreshFromFen(fen, animated) {
+        if (board && fen) {
+            board.setPosition(fen, animated).catch(() => {});
+        }
+
+        if (chess && fen) {
+            try {
+                chess.load(fen);
+            } catch (e) {}
+        }
+    }
+
+    function renderMoves(list) {
+        const body = movesBody();
+        if (!body) {
+            return;
+        }
+
+        body.innerHTML = '';
+        const rows = [];
+        const items = list || [];
+
+        for (let i = 0; i < items.length; i += 2) {
+            const number = Math.floor(i / 2) + 1;
+            const white = items[i] ? items[i].san : '';
+            const black = items[i + 1] ? items[i + 1].san : '';
+            rows.push([number, white, black]);
+        }
+
+        rows.forEach((row) => {
+            const tr = document.createElement('tr');
+            const numberTd = document.createElement('td');
+            numberTd.textContent = row[0] + '.';
+            const whiteTd = document.createElement('td');
+            whiteTd.textContent = row[1];
+            const blackTd = document.createElement('td');
+            blackTd.textContent = row[2];
+            tr.append(numberTd, whiteTd, blackTd);
+            body.appendChild(tr);
+        });
+    }
+
+    function canMove() {
+        if (!chess || !myColor) {
+            return false;
+        }
+
+        if (cfg.status !== 'active') {
+            return false;
+        }
+
+        return turnFromFen(chess.fen()) === myColor && !thinking;
+    }
+
+    function updateStatus() {
+        if (!chess) {
+            return;
+        }
+
+        if (cfg.status !== 'active') {
+            if (cfg.status === 'finished') {
+                setStatus(cfg.texts.gameOver);
+            } else if (cfg.status === 'draw') {
+                setStatus(cfg.texts.draw);
+            } else if (cfg.status === 'waiting') {
+                setStatus(cfg.texts.waitingTitle);
+            }
+
+            return;
+        }
+
+        if (cfg.type === 'bot') {
+            setStatus(!thinking ? cfg.texts.yourTurn : cfg.texts.botThinking);
+
+            return;
+        }
+
+        setStatus(canMove() ? cfg.texts.yourTurn : cfg.texts.opponentTurn);
+    }
+
+    function enableMoveInputIfLegal() {
+        if (!board) {
+            return;
+        }
+
+        try {
+            if (canMove()) {
+                board.enableMoveInput(handleMoveInput, myColor === 'w' ? COLOR.white : COLOR.black);
+            } else {
+                board.disableMoveInput();
+            }
+        } catch (e) {
+            try {
+                board.disableMoveInput();
+            } catch (e2) {}
+        }
+
+        updateStatus();
+    }
+
+    function handleMoveInput(event) {
+        if (event.type !== 'moveInputFinished' || !event.squareFrom || !event.squareTo) {
+            return false;
+        }
+
+        if (!legalMove(event.squareFrom, event.squareTo)) {
+            return false;
+        }
+
+        cashMove(event.squareFrom, event.squareTo);
+
+        return true;
+    }
+
+    async function fetchMoves() {
+        const data = await request('poll', {
+            query: '&id=' + encodeURIComponent(cfg.gameId) + '&after=0',
+        });
+
+        if (data && data.ok && Array.isArray(data.moves)) {
+            if (data.current_fen) {
+                cfg.currentFen = data.current_fen;
+            }
+
+            moveList = data.moves;
+            loadedMoveCount = data.move_count || moveList.length;
+
+            return moveList;
+        }
+
+        return [];
+    }
+
+    async function cashMove(from, to) {
+        if (!canMove()) {
+            return;
+        }
+
+        const move = chess.move({ from: uciFrom(from), to: uciFrom(to), promotion: 'q' });
+
+        if (!move) {
+            setStatus(cfg.texts.invalidMove);
+
+            return;
+        }
+
+        let uci = move.from + move.to;
+
+        if (move.promotion) {
+            uci += move.promotion;
+        }
+
+        board.disableMoveInput();
+        const response = await request('move', {
+            method: 'POST',
+            token: true,
+            body: { uci, san: move.san },
+        }).catch(() => ({ ok: false }));
+
+        if (response && response.ok && response.current_fen) {
+            cfg.status = response.status;
+            cfg.currentFen = response.current_fen;
+            pollAfter = response.move_count || 0;
+            refreshFromFen(response.current_fen, true);
+        } else {
+            chess.undo();
+            setStatus((response && response.error) || cfg.texts.invalidMove);
+        }
+
+        enableMoveInputIfLegal();
+        schedulePoll(350);
+    }
+
+    async function poll() {
+        if (polling || thinking) {
+            return;
+        }
+
+        polling = true;
+
+        try {
+            const data = await request('poll', {
+                query: '&id=' + encodeURIComponent(cfg.gameId) + '&after=' + pollAfter,
+            });
+
+            if (!data || !data.ok) {
+                return;
+            }
+
+            cfg.status = data.status;
+            cfg.type = data.type;
+
+            if (data.current_fen) {
+                cfg.currentFen = data.current_fen;
+                refreshFromFen(data.current_fen, true);
+            }
+
+            if (Array.isArray(data.moves) && data.moves.length) {
+                const last = data.moves[data.moves.length - 1];
+                pollAfter = data.move_count || 0;
+
+                if (cfg.type === 'bot' && last && last.player_color === 'b') {
+                    sfStop();
+                }
+            }
+
+            if (Number(data.move_count || 0) !== loadedMoveCount) {
+                await fetchMoves();
+            }
+
+            renderMoves(moveList);
+            enableMoveInputIfLegal();
+
+            if (cfg.type === 'bot' && cfg.status === 'active' && turnFromFen(chess && chess.fen() ? chess.fen() : '') === 'b') {
+                runStockfish();
+            }
+
+            schedulePoll();
+        } catch (e) {
+            schedulePoll();
+        } finally {
+            polling = false;
+        }
+    }
+
+    function schedulePoll(delay) {
+        if (pollTimer) {
+            clearTimeout(pollTimer);
+        }
+
+        pollTimer = setTimeout(poll, typeof delay === 'number' ? delay : (cfg.pollMs || 2500));
+    }
+
+    async function runStockfish() {
+        if (thinking || cfg.type !== 'bot' || cfg.status !== 'active') {
+            return;
+        }
+
+        if (!chess || turnFromFen(chess.fen()) !== 'b') {
+            return;
+        }
+
+        thinking = true;
+        enableMoveInputIfLegal();
+        setStatus(cfg.texts.botThinking);
+
+        const fen = chess.fen();
+        const bestUci = await getBestMove(fen, cfg.botMovetime || 900);
+        thinking = false;
+
+        if (bestUci) {
+            const botMove = chess.move({ from: bestUci.slice(0, 2), to: bestUci.slice(2, 4), promotion: bestUci[4] || 'q' });
+
+            if (botMove) {
+                const response = await request('move', {
+                    method: 'POST',
+                    token: true,
+                    body: { uci: bestUci, san: botMove.san },
+                }).catch(() => ({ ok: false }));
+
+                if (response && response.ok && response.current_fen) {
+                    cfg.status = response.status;
+                    cfg.currentFen = response.current_fen;
+                    pollAfter = response.move_count || 0;
+                    refreshFromFen(response.current_fen, true);
+                }
+            }
+        }
+
+        enableMoveInputIfLegal();
+        schedulePoll(300);
+    }
+
+    function getBestMove(fen, movetime) {
+        return new Promise((resolve) => {
+            stopWorker();
+            stockfishWorker = new Worker('/media/com_ymmudechess/js/stockfish-worker.js');
+            sfResolve = resolve;
+            sfBest = null;
+
+            stockfishWorker.onmessage = (event) => {
+                const msg = event.data || {};
+
+                if (msg.type === 'line') {
+                    const line = msg.line || '';
+
+                    if (line.startsWith('bestmove')) {
+                        const parts = line.split(/\s+/);
+                        sfBest = parts[1] || null;
+                        finishSf();
+                    }
+                }
+            };
+
+            stockfishWorker.postMessage({ command: 'uci' });
+            stockfishWorker.postMessage({ command: 'position fen ' + fen });
+            stockfishWorker.postMessage({ command: 'go movetime ' + movetime });
+        });
+    }
+
+    function finishSf() {
+        const resolve = sfResolve;
+        sfResolve = null;
+        stopWorker();
+
+        if (resolve) {
+            resolve(sfBest);
+        }
+    }
+
+    function sfStop() {
+        stopWorker();
+    }
+
+    function stopWorker() {
+        if (stockfishWorker) {
+            try {
+                stockfishWorker.postMessage({ command: 'stop' });
+                stockfishWorker.postMessage({ command: 'quit' });
+                stockfishWorker.terminate();
+            } catch (e) {}
+
+            stockfishWorker = null;
+        }
+    }
+
+    async function runAction(action) {
+        const button = document.querySelector('[data-ymmudaction="' + action + '"]');
+
+        if (button) {
+            button.disabled = true;
+        }
+
+        try {
+            let response;
+
+            if (action === 'join') {
+                response = await request('join', { method: 'POST', token: true, body: {} });
+            } else {
+                response = await request('action', { method: 'POST', token: true, body: { action } });
+            }
+
+            if (response && response.ok) {
+                if (response.new_game_id) {
+                    window.location.href = root + '?option=com_ymmudechess&view=board&id=' + response.new_game_id;
+
+                    return;
+                }
+
+                if (action === 'join') {
+                    window.location.reload();
+
+                    return;
+                }
+
+                cfg.status = response.status;
+                updateStatus();
+                window.location.reload();
+            } else if (response && response.error) {
+                setStatus(response.error);
+            }
+        } catch (e) {
+            setStatus(e && e.message ? e.message : cfg.texts.invalidMove);
+        } finally {
+            if (button) {
+                button.disabled = false;
+            }
+        }
+    }
+
+    document.addEventListener('click', (event) => {
+        const button = event.target.closest ? event.target.closest('[data-ymmudaction]') : null;
+
+        if (!button) {
+            return;
+        }
+
+        event.preventDefault();
+        const action = button.getAttribute('data-ymmudaction');
+        const statuses = (button.getAttribute('data-statuses') || '').split(/\s+/).filter(Boolean);
+
+        if (statuses.length && !statuses.includes(cfg.status || '')) {
+            return;
+        }
+
+        runAction(action);
+    });
+
+    async function init() {
+        const ChessModule = await import('/media/com_ymmudechess/vendor/cm-chessboard/src/Chessboard.js');
+        const ChessJsModule = await import('/media/com_ymmudechess/vendor/chess.js/chess.js');
+
+        COLOR = ChessModule.COLOR;
+        const Chess = ChessJsModule.Chess;
+
+        chess = new Chess(cfg.currentFen || cfg.initialFen || ChessModule.FEN.start);
+        board = new ChessModule.Chessboard(document.getElementById('ymmudechess-board'), {
+            position: chess.fen(),
+            orientation: orientation === 'b' ? COLOR.black : COLOR.white,
+            responsive: true,
+            assetsUrl: '/media/com_ymmudechess/vendor/cm-chessboard/assets/',
+            style: {
+                borderType: null,
+                pieces: {
+                    type: 'svgSprite',
+                    file: 'pieces/standard.svg',
+                    tileSize: 40,
+                },
+            },
+        });
+
+        refreshFromFen(chess.fen(), false);
+        await fetchMoves();
+        renderMoves(moveList);
+        updateStatus();
+        enableMoveInputIfLegal();
+
+        if (cfg.type === 'bot' && cfg.status === 'active' && turnFromFen(chess.fen()) === 'b') {
+            runStockfish();
+        }
+
+        schedulePoll();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+})();

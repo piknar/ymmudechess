@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extension type="component" method="upgrade">
+<name>COM_YMMUDECHESS</name>
+<creationDate>2026-12-03</creationDate>
+<author>Ymmude</author>
+<authorEmail>support@ymmude.example</authorEmail>
+<authorUrl>https://www.example.com</authorUrl>
+<copyright>(C) 2026 Ymmude. All rights reserved.</copyright>
+<license>GPL-2.0-or-later</license>
+<version>1.0.0</version>
+<description>COM_YMMUDECHESS_DESC</description>
+<element>com_ymmudechess</element>
+<namespace path="src">Ymmude\Component\Chess</namespace>
+
+<files folder="components/com_ymmudechess">
+<folder>src</folder>
+<folder>tmpl</folder>
+</files>
+
+<languages folder="components/com_ymmudechess/language">
+<language tag="en-GB">en-GB/com_ymmudechess.ini</language>
+</languages>
+
+<media destination="com_ymmudechess" folder="media">
+<filename>joomla.asset.json</filename>
+<folder>js</folder>
+<folder>css</folder>
+<folder>vendor</folder>
+</media>
+
+<administration>
+<files folder="administrator/components/com_ymmudechess">
+<folder>services</folder>
+<folder>src</folder>
+<folder>sql</folder>
+</files>
+<languages folder="administrator/components/com_ymmudechess/language">
+<language tag="en-GB">en-GB/com_ymmudechess.ini</language>
+<language tag="en-GB">en-GB/com_ymmudechess.sys.ini</language>
+</languages>
+</administration>
+
+<install>
+<sql>
+<file driver="mysql" charset="utf8">sql/install.mysql.sql</file>
+</sql>
+</install>
+<uninstall>
+<sql>
+<file driver="mysql" charset="utf8">sql/uninstall.mysql.sql</file>
+</sql>
+</uninstall>
+</extension>

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extension type="module" client="site" method="upgrade">
+    <name>MOD_YMMUDECHESS</name>
+    <version>1.0.0</version>
+    <author>Ymmude</author>
+    <creationDate>2026-12-03</creationDate>
+    <description>MOD_YMMUDECHESS_DESC</description>
+    <namespace path="src">Ymmude\Module\Ymmudechess</namespace>
+    <files>
+        <folder module="mod_ymmudechess">services</folder>
+        <folder>src</folder>
+        <folder>tmpl</folder>
+        <folder>language</folder>
+    </files>
+    <media destination="mod_ymmudechess" folder="media">
+        <filename>joomla.asset.json</filename>
+        <folder>js</folder>
+        <folder>css</folder>
+    </media>
+    <config>
+        <fields name="params">
+            <fieldset name="basic">
+                <field
+                    name="layout"
+                    type="list"
+                    default="quickplay"
+                    label="MOD_YMMUDECHESS_LAYOUT"
+                    description="MOD_YMMUDECHESS_LAYOUT_DESC">
+                    <option value="quickplay">MOD_YMMUDECHESS_LAYOUT_QUICKPLAY</option>
+                    <option value="leaderboard">MOD_YMMUDECHESS_LAYOUT_LEADERBOARD</option>
+                </field>
+                <field
+                    name="limit"
+                    type="number"
+                    default="5"
+                    min="1"
+                    max="20"
+                    label="MOD_YMMUDECHESS_LIMIT"
+                    description="MOD_YMMUDECHESS_LIMIT_DESC" />
+                <field
+                    name="difficulty"
+                    type="list"
+                    default="3"
+                    label="MOD_YMMUDECHESS_LEVEL"
+                    description="MOD_YMMUDECHESS_LEVEL_DESC">
+                    <option value="1">MOD_YMMUDECHESS_LEVEL_EASY</option>
+                    <option value="3">MOD_YMMUDECHESS_LEVEL_MEDIUM</option>
+                    <option value="8">MOD_YMMUDECHESS_LEVEL_HARD</option>
+                </field>
+            </fieldset>
+        </fields>
+    </config>
+</extension>

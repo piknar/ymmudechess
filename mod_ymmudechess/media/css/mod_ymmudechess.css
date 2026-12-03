@@ -1,0 +1,37 @@
+.mod-ymmudechess {
+    margin: 0 0 1rem;
+    padding: 1rem;
+    border: 1px solid #e3e3e3;
+    border-radius: 4px;
+    background: #fff;
+}
+.mod-ymmudechess__title {
+    margin: 0 0 .75rem;
+}
+.mod-ymmudechess__meta,
+.mod-ymmudechess__empty {
+    margin: 0 0 .75rem;
+    font-size: .875rem;
+    color: #555;
+}
+.mod-ymmudechess__record {
+    display: block;
+}
+.mod-ymmudechess__button {
+    display: inline-block;
+}
+.mod-ymmudechess__list {
+    margin: 0;
+    padding-left: 1.25rem;
+}
+.mod-ymmudechess__rank {
+    margin-right: .35rem;
+    color: #777;
+}
+.mod-ymmudechess__name {
+    margin-right: .5rem;
+}
+.mod-ymmudechess__rating {
+    float: right;
+    font-weight: 600;
+}

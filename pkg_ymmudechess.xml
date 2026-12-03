@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<extension type="package" version="1.6" method="upgrade">
+    <name>Ymmude Chess</name>
+    <packagename>ymmudechess</packagename>
+    <version>1.0.0</version>
+    <author>Ymmude</author>
+    <creationDate>2026-12-03</creationDate>
+    <description>Ymmude Chess: component, module, and content plugin.</description>
+    <blockChildUninstall>true</blockChildUninstall>
+    <files folder="constituents">
+        <file type="component" id="com_ymmudechess">com_ymmudechess.zip</file>
+        <file type="module" id="mod_ymmudechess" client="site">mod_ymmudechess.zip</file>
+        <file type="plugin" id="ymmudechess" group="content">plg_content_ymmudechess.zip</file>
+    </files>
+</extension>

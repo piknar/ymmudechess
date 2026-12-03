@@ -1,0 +1,17 @@
+{
+  "name": "mod_ymmudechess",
+  "version": "1.0.0",
+  "assets": [
+    {
+      "name": "mod_ymmudechess.style",
+      "type": "style",
+      "uri": "mod_ymmudechess/mod_ymmudechess.css"
+    },
+    {
+      "name": "mod_ymmudechess.script",
+      "type": "script",
+      "uri": "mod_ymmudechess/mod_ymmudechess.js",
+      "dependencies": ["core"]
+    }
+  ]
+}

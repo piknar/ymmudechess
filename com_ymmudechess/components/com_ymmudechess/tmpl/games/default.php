@@ -1,0 +1,62 @@
+<?php
+\defined('_JEXEC') or die;
+
+use Joomla\CMS\Language\Text;
+use Joomla\CMS\Router\Route;
+
+$games = $this->games ?? [];
+?>
+<div class="ymmudechess">
+  <h2><?php echo Text::_('COM_YMMUDECHESS_GAMES'); ?></h2>
+
+  <div class="ymmudechess-card">
+    <form class="ymmudechess-form" method="get" action="<?php echo Route::_('index.php?option=com_ymmudechess&view=board&new=1', false); ?>">
+      <input type="hidden" name="option" value="com_ymmudechess">
+      <input type="hidden" name="view" value="board">
+      <input type="hidden" name="new" value="1">
+      <input type="hidden" name="type" value="bot">
+      <label for="ymmudechess-level"><?php echo Text::_('COM_YMMUDECHESS_DIFFICULTY'); ?></label>
+      <select id="ymmudechess-level" name="level">
+        <option value="1"><?php echo Text::_('COM_YMMUDECHESS_LEVEL_EASY'); ?></option>
+        <option value="3" selected><?php echo Text::_('COM_YMMUDECHESS_LEVEL_MEDIUM'); ?></option>
+        <option value="8"><?php echo Text::_('COM_YMMUDECHESS_LEVEL_HARD'); ?></option>
+      </select>
+      <button type="submit" class="ymmudechess-btn"><?php echo Text::_('COM_YMMUDECHESS_PLAY_VS_BOT'); ?></button>
+    </form>
+  </div>
+
+  <div class="ymmudechess-card">
+    <form class="ymmudechess-form" method="get" action="<?php echo Route::_('index.php?option=com_ymmudechess&view=board&new=1', false); ?>">
+      <input type="hidden" name="option" value="com_ymmudechess">
+      <input type="hidden" name="view" value="board">
+      <input type="hidden" name="new" value="1">
+      <input type="hidden" name="type" value="human">
+      <button type="submit" class="ymmudechess-btn"><?php echo Text::_('COM_YMMUDECHESS_PLAY_VS_HUMAN'); ?></button>
+    </form>
+    <p class="ymmudechess-hint"><?php echo Text::_('COM_YMMUDECHESS_LOGIN_NOTICE'); ?></p>
+  </div>
+
+  <div class="ymmudechess-games-list">
+    <h3><?php echo Text::_('COM_YMMUDECHESS_RECENT_GAMES'); ?></h3>
+    <?php if (empty($games)) : ?>
+      <p><?php echo Text::_('COM_YMMUDECHESS_NO_GAMES'); ?></p>
+    <?php else : ?>
+      <table>
+        <thead>
+          <tr><th>ID</th><th><?php echo Text::_('COM_YMMUDECHESS_TYPE'); ?></th><th><?php echo Text::_('COM_YMMUDECHESS_STATUS'); ?></th><th><?php echo Text::_('COM_YMMUDECHESS_RESULT'); ?></th><th></th></tr>
+        </thead>
+        <tbody>
+        <?php foreach ($games as $g) : ?>
+          <tr>
+            <td><?php echo (int) $g->id; ?></td>
+            <td><?php echo $g->type === 'bot' ? Text::_('COM_YMMUDECHESS_BOT') : Text::_('COM_YMMUDECHESS_HUMAN'); ?></td>
+            <td><span class="ymmudechess-badge"><?php echo htmlspecialchars($g->status, ENT_QUOTES, 'UTF-8'); ?></span></td>
+            <td><?php echo htmlspecialchars($g->result ?: '-', ENT_QUOTES, 'UTF-8'); ?></td>
+            <td><a class="ymmudechess-btn" href="<?php echo Route::_('index.php?option=com_ymmudechess&view=board&id=' . (int) $g->id, false); ?>"><?php echo Text::_('COM_YMMUDECHESS_OPEN'); ?></a></td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table>
+    <?php endif; ?>
+  </div>
+</div>

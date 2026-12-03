@@ -1,0 +1,125 @@
+.ymmudechess-hidden { display: none !important; }
+
+.ymmudechess-board-wrap {
+  max-width: 640px;
+  margin: 0 auto 1.5rem;
+}
+
+.ymmudechess-board-wrap cm-chessboard,
+.ymmudechess-board-wrap .cm-chessboard {
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.ymmudechess-status {
+  text-align: center;
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0 0 1rem;
+  min-height: 1.5em;
+}
+
+.ymmudechess-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  margin: 1rem 0;
+}
+
+.ymmudechess-moves {
+  max-height: 400px;
+  overflow: auto;
+  padding: 1rem;
+  background: #f5f5f5;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+}
+
+.ymmudechess-moves table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ymmudechess-moves th,
+.ymmudechess-moves td {
+  text-align: left;
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid #e2e2e2;
+}
+
+.ymmudechess-games-list table,
+.ymmudechess-leaderboard table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ymmudechess-games-list th,
+.ymmudechess-games-list td,
+.ymmudechess-leaderboard th,
+.ymmudechess-leaderboard td {
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid #e2e2e2;
+}
+
+.ymmudechess-badge {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.ymmudechess-btn {
+  display: inline-block;
+  padding: 0.55rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: #4338ca;
+  color: #fff;
+  text-decoration: none;
+  cursor: pointer;
+  font-size: 0.95rem;
+}
+
+.ymmudechess-btn:hover,
+.ymmudechess-btn:focus {
+  background: #3730a3;
+  color: #fff;
+  text-decoration: none;
+}
+
+.ymmudechess-btn.secondary {
+  background: #fff;
+  color: #111827;
+  border-color: #d1d5db;
+}
+
+.ymmudechess-btn.secondary:hover,
+.ymmudechess-btn.secondary:focus {
+  background: #f9fafb;
+}
+
+.ymmudechess-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.ymmudechess-form label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+}
+
+.ymmudechess-form select,
+.ymmudechess-form input {
+  width: 100%;
+  padding: 0.5rem;
+  margin-bottom: 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+}

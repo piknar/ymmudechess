@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<extension method="upgrade" type="plugin" group="content">
+    <name>PLG_CONTENT_YMMUDECHESS</name>
+    <version>1.0.0</version>
+    <creationDate>2026-12-03</creationDate>
+    <author>Ymmude</author>
+    <license>GPL-2.0-or-later</license>
+    <description>PLG_CONTENT_YMMUDECHESS_DESCRIPTION</description>
+    <namespace path="src">Ymmude\Plugin\Content\Ymmudechess</namespace>
+    <files>
+        <folder plugin="ymmudechess">services</folder>
+        <folder>src</folder>
+    </files>
+    <languages>
+        <language tag="en-GB">language/en-GB/plg_content_ymmudechess.ini</language>
+        <language tag="en-GB">language/en-GB/plg_content_ymmudechess.sys.ini</language>
+    </languages>
+</extension>

@@ -1,0 +1,22 @@
+{
+    "name": "com_ymmudechess",
+    "version": "1.0.0",
+    "assets": [
+        {
+            "name": "com_ymmudechess.site",
+            "type": "style",
+            "uri": "com_ymmudechess/site.css"
+        },
+        {
+            "name": "com_ymmudechess.chessboard",
+            "type": "style",
+            "uri": "com_ymmudechess/vendor/cm-chessboard/assets/chessboard.css"
+        },
+        {
+            "name": "com_ymmudechess.board",
+            "type": "script",
+            "uri": "com_ymmudechess/board.js",
+            "dependencies": ["core"]
+        }
+    ]
+}
