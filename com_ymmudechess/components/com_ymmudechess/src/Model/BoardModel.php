@@ -347,21 +347,28 @@ class BoardModel extends BaseDatabaseModel
         }
 
         if ($tcOn) {
-            $incMs   = (int) $game->inc_s * 1000;
-            $whiteMs = (int) $game->white_ms;
-            $blackMs = (int) $game->black_ms;
+            try {
+                $incMs   = (int) $game->inc_s * 1000;
+                $whiteMs = (int) $game->white_ms;
+                $blackMs = (int) $game->black_ms;
 
-            if ($turn === 'w') {
-                $whiteMs = ($game->last_move_at ? $whiteMs - $elapsed * 1000 : $whiteMs) + $incMs;
-            } else {
-                $blackMs = ($game->last_move_at ? $blackMs - $elapsed * 1000 : $blackMs) + $incMs;
+                if ($turn === 'w') {
+                    $whiteMs = ($game->last_move_at ? $whiteMs - $elapsed * 1000 : $whiteMs) + $incMs;
+                } else {
+                    $blackMs = ($game->last_move_at ? $blackMs - $elapsed * 1000 : $blackMs) + $incMs;
+                }
+
+                $cq = $db->getQuery(true)
+                    ->update($db->quoteName('#__ymmudechess_games'))
+                    ->set($db->quoteName('white_ms') . ' = ' . (int) max(0, $whiteMs))
+                    ->set($db->quoteName('black_ms') . ' = ' . (int) max(0, $blackMs))
+                    ->set($db->quoteName('last_move_at') . ' = ' . $db->quote($nowSql))
+                    ->where($db->quoteName('id') . ' = ' . (int) $gameId);
+                $db->setQuery($cq);
+                $db->execute();
+            } catch (\Throwable $e) {
+                return ['ok' => false, 'error' => 'Clock update failed: ' . $e->getMessage(), 'code' => 500];
             }
-
-            $db->updateObject(
-                '#__ymmudechess_games',
-                (object) ['id' => $gameId, 'white_ms' => max(0, $whiteMs), 'black_ms' => max(0, $blackMs), 'last_move_at' => $nowSql],
-                'id'
-            );
         }
 
         if ($stmt['over']) {

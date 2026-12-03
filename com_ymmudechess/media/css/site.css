@@ -125,7 +125,12 @@
   border-radius: 6px;
 }
 
-.ymmudechess-clocks{display:none;justify-content:center;gap:14px;margin:10px 0}
-.ymmudechess-clocks.on{display:flex}
-.ymm-clock{padding:6px 16px;border-radius:8px;background:#f5efe0;font-size:1.35rem;font-weight:700;font-family:monospace;color:#222}
+.ymm-playerbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 14px;margin:6px auto;max-width:640px;border-radius:10px;background:#f5efe0;border:1px solid #e0d5b8}
+.ymm-playerbar.top{margin-bottom:2px}
+.ymm-playerbar.bottom{margin-top:2px}
+.ymm-pname{font-weight:700;font-size:1.05rem;color:#3a2f1b;display:flex;align-items:center;gap:8px}
+.ymm-pname::before{content:'';display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid #999}
+.ymm-playerbar.top .ymm-pname::before{background:#222}
+.ymm-playerbar.bottom .ymm-pname::before{background:#f0f0f0}
+.ymm-clock{padding:4px 14px;border-radius:8px;background:#fffdf5;font-size:1.25rem;font-weight:700;font-family:monospace;color:#222;border:1px solid #d8cba3}
 .ymm-clock.active{outline:3px solid #b8860b;background:#fff8e1}

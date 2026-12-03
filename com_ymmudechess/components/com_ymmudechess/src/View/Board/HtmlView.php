@@ -39,6 +39,32 @@ class HtmlView extends BaseHtmlView
 
         $this->moves = $model->getMoves($id);
 
+        // Resolve display names for both sides (bot/guest aware).
+        $names = [0 => 'Guest'];
+        $uids = array_filter([(int) $this->game->white_user_id, (int) $this->game->black_user_id]);
+
+        if ($uids) {
+            $db   = $model->getDbo();
+            $nq   = $db->getQuery(true)
+                ->select(['id', 'username'])
+                ->from($db->quoteName('#__users'))
+                ->where($db->quoteName('id') . ' IN (' . implode(',', array_map('intval', $uids)) . ')');
+            $db->setQuery($nq);
+
+            foreach ((array) $db->loadObjectList() as $u) {
+                $names[(int) $u->id] = $u->username;
+            }
+        }
+
+        if ($this->game->type === 'bot') {
+            // Bot games: white is the human, black is the computer.
+            $this->whiteName = $names[(int) $this->game->white_user_id] ?? 'Guest';
+            $this->blackName = 'Computer';
+        } else {
+            $this->whiteName = $names[(int) $this->game->white_user_id] ?? 'Guest';
+            $this->blackName = $names[(int) $this->game->black_user_id] ?? 'Guest';
+        }
+
         if (strtolower($this->game->current_fen) === 'startpos') {
             $this->game->current_fen = ChessRules::START_FEN;
         }

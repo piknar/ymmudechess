@@ -44,12 +44,23 @@ $shareUrl = $this->shareUrl ?? '';
     </div>
   <?php endif; ?>
 
-  <div class="ymmudechess-clocks" id="ymmudechess-clocks">
-    <div class="ymm-clock" id="ymm-clock-b"><span class="ymm-clock-time" id="ymm-clock-time-b">--:--</span></div>
-    <div class="ymm-clock" id="ymm-clock-w"><span class="ymm-clock-time" id="ymm-clock-time-w">--:--</span></div>
+  <?php
+  $viewerIsWhite = ($playerColor ?: 'w') === 'w';
+  $topName    = $viewerIsWhite ? ($this->blackName ?? 'Computer') : ($this->whiteName ?? 'Guest');
+  $bottomName = $viewerIsWhite ? ($this->whiteName ?? 'Guest') : ($this->blackName ?? 'Computer');
+  $topColorClass    = $viewerIsWhite ? 'b' : 'w';
+  $bottomColorClass = $viewerIsWhite ? 'w' : 'b';
+  ?>
+  <div class="ymm-playerbar top">
+    <span class="ymm-pname"><?php echo htmlspecialchars($topName, ENT_QUOTES, 'UTF-8'); ?></span>
+    <span class="ymm-clock" id="ymm-clock-<?php echo $topColorClass; ?>"><span class="ymm-clock-time" id="ymm-clock-time-<?php echo $topColorClass; ?>">--:--</span></span>
   </div>
   <div class="ymmudechess-board-wrap">
     <div id="ymmudechess-board"></div>
+  </div>
+  <div class="ymm-playerbar bottom">
+    <span class="ymm-pname"><?php echo htmlspecialchars($bottomName, ENT_QUOTES, 'UTF-8'); ?></span>
+    <span class="ymm-clock" id="ymm-clock-<?php echo $bottomColorClass; ?>"><span class="ymm-clock-time" id="ymm-clock-time-<?php echo $bottomColorClass; ?>">--:--</span></span>
   </div>
 
   <div class="ymmudechess-toolbar">
