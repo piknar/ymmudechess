@@ -357,14 +357,21 @@ class BoardModel extends BaseDatabaseModel
     private function awardWall3t(object $game, string $result): void
     {
         try {
-            if ($game->type !== 'human' || !in_array($result, ['1-0', '0-1'], true)) {
+            if (!in_array($result, ['1-0', '0-1'], true)) {
                 return;
             }
 
             $winner = $result === '1-0' ? (int) $game->white_user_id : (int) $game->black_user_id;
             $loser  = $result === '1-0' ? (int) $game->black_user_id : (int) $game->white_user_id;
 
-            if ($winner === 0 || $loser === 0) {
+            // Bot games: only the human side (white) earns ymmudE.
+            if ($game->type === 'bot') {
+                $humanWon = $result === '1-0';
+                $winner   = $humanWon ? (int) $game->white_user_id : 0;
+                $loser    = $humanWon ? 0 : (int) $game->white_user_id;
+            }
+
+            if ($winner === 0 && $loser === 0) {
                 return;
             }
 
@@ -480,7 +487,13 @@ class BoardModel extends BaseDatabaseModel
         $now = $this->now();
 
         if ($action === 'resign') {
-            $color = $userId === $black ? 'black' : 'white';
+            if ($game->type === 'bot') {
+                // In bot games the human is always white; the resignation outcome is deterministic.
+                $color = 'white';
+            } else {
+                $color = $userId === $black ? 'black' : 'white';
+            }
+
             $result = $color === 'white' ? '0-1' : '1-0';
             $dbStatus = 'finished';
 

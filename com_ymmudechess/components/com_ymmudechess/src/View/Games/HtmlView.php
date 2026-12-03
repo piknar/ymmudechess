@@ -22,7 +22,7 @@ class HtmlView extends BaseHtmlView
 
         $wa = $this->getDocument()->getWebAssetManager();
         $wa->useStyle('com_ymmudechess.site');
-        $wa->useScript('com_ymmudechess.site');
+        $wa->useScript('com_ymmudechess.board');
 
         $this->getDocument()->addScriptOptions('com_ymmudechess.games', [
             'root'      => Uri::root(true) . '/index.php',
