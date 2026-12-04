@@ -199,4 +199,49 @@ class GameController extends BaseController
 
         $this->respond($result);
     }
+
+    public function chat(): void
+    {
+        $app    = Factory::getApplication();
+        $gameId = (int) $app->getInput()->getInt('id');
+        $after  = (int) $app->getInput()->getInt('after', 0);
+        $userId = (int) $app->getIdentity()->id;
+
+        if ($gameId === 0) {
+            $this->fail(Text::_('COM_YMMUDECHESS_ERROR_GAME_NOT_FOUND'), 404);
+
+            return;
+        }
+
+        $this->respond($this->model->getChat($gameId, $after, $userId));
+    }
+
+    public function chatsend(): void
+    {
+        if (!$this->requireToken()) {
+            return;
+        }
+
+        $app     = Factory::getApplication();
+        $gameId  = (int) $app->getInput()->getInt('id');
+        $userId  = (int) $app->getIdentity()->id;
+        $data    = $this->inputJson();
+        $message = (string) ($data['message'] ?? '');
+
+        if ($gameId === 0) {
+            $this->fail(Text::_('COM_YMMUDECHESS_ERROR_GAME_NOT_FOUND'), 404);
+
+            return;
+        }
+
+        $result = $this->model->postChat($gameId, $message, $userId);
+
+        if (!$result['ok']) {
+            $this->fail($result['error'], $result['code'] ?? 400);
+
+            return;
+        }
+
+        $this->respond($result);
+    }
 }

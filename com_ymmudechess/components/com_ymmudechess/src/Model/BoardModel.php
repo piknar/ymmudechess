@@ -93,7 +93,8 @@ class BoardModel extends BaseDatabaseModel
             'inc_s'           => $this->incrementFor($tcMin),
             'white_ms'        => $tcMin > 0 ? $tcMin * 60000 : 0,
             'black_ms'        => $tcMin > 0 ? $tcMin * 60000 : 0,
-            'last_move_at'    => null,
+            'last_move_at'    => $now,
+            'last_move_ms'    => $tcMin > 0 ? (int) round(microtime(true) * 1000) : 0,
             'created'         => $now,
             'modified'        => $now,
             'checked_out'     => 0,
@@ -133,7 +134,8 @@ class BoardModel extends BaseDatabaseModel
             'inc_s'           => $this->incrementFor($tcMin),
             'white_ms'        => $tcMin > 0 ? $tcMin * 60000 : 0,
             'black_ms'        => $tcMin > 0 ? $tcMin * 60000 : 0,
-            'last_move_at'    => null,
+            'last_move_at'    => $now,
+            'last_move_ms'    => $tcMin > 0 ? (int) round(microtime(true) * 1000) : 0,
             'created'         => $now,
             'modified'        => $now,
             'checked_out'     => 0,
@@ -174,6 +176,8 @@ class BoardModel extends BaseDatabaseModel
             ->update($db->quoteName('#__ymmudechess_games'))
             ->set($db->quoteName('black_user_id') . ' = ' . $userId)
             ->set($db->quoteName('status') . ' = ' . $db->quote('active'))
+            ->set($db->quoteName('last_move_at') . ' = ' . $db->quote($this->now()))
+            ->set($db->quoteName('last_move_ms') . ' = ' . $this->nowMs())
             ->set($db->quoteName('modified') . ' = ' . $db->quote($this->now()))
             ->where($db->quoteName('id') . ' = ' . (int) $gameId);
         $db->setQuery($q);
@@ -204,10 +208,12 @@ class BoardModel extends BaseDatabaseModel
         $clocks = ['tc_min' => (int) $game->tc_min, 'inc_s' => (int) $game->inc_s,
             'white_ms' => (int) $game->white_ms, 'black_ms' => (int) $game->black_ms];
 
-        if ($clocks['tc_min'] > 0 && $game->status === 'active' && $game->last_move_at) {
-            $turn = explode(' ', $game->current_fen)[1] ?? 'w';
+        $turn = explode(' ', (string) $game->current_fen)[1] ?? 'w';
+        $turn = $turn === 'b' ? 'b' : 'w';
+
+        if ($clocks['tc_min'] > 0 && $game->status === 'active' && $this->hasBaseline($game)) {
             $key  = $turn === 'w' ? 'white_ms' : 'black_ms';
-            $left = $clocks[$key] - $this->elapsedSeconds($game->last_move_at) * 1000;
+            $left = $clocks[$key] - $this->elapsedMs($game);
             $clocks[$key] = max(0, $left);
 
             if ($left <= 0) {
@@ -229,6 +235,7 @@ class BoardModel extends BaseDatabaseModel
             'black_user_id' => (int) $game->black_user_id,
             'moves'    => $moves,
             'move_count' => $this->getMoveCount($gameId),
+            'turn'     => $turn,
             'clock'    => $clocks,
             'my_user_id' => $userId,
         ];
@@ -265,12 +272,12 @@ class BoardModel extends BaseDatabaseModel
 
         // --- Fischer clock: deduct elapsed and catch flag fall ---
         $tcOn    = (int) $game->tc_min > 0;
-        $elapsed = $this->elapsedSeconds($game->last_move_at);
+        $elapsedMs = $this->elapsedMs($game);
         $nowSql  = $this->now();
         $db      = $this->getDbo();
 
-        if ($tcOn && $game->last_move_at) {
-            $moverMs = (int) ($turn === 'w' ? $game->white_ms : $game->black_ms) - $elapsed * 1000;
+        if ($tcOn && $this->hasBaseline($game)) {
+            $moverMs = (int) ($turn === 'w' ? $game->white_ms : $game->black_ms) - $elapsedMs;
 
             if ($moverMs <= 0) {
                 $result   = $this->finalizeFlag($game, $turn);
@@ -352,10 +359,12 @@ class BoardModel extends BaseDatabaseModel
                 $whiteMs = (int) $game->white_ms;
                 $blackMs = (int) $game->black_ms;
 
+                $spent = $this->hasBaseline($game) ? $elapsedMs : 0;
+
                 if ($turn === 'w') {
-                    $whiteMs = ($game->last_move_at ? $whiteMs - $elapsed * 1000 : $whiteMs) + $incMs;
+                    $whiteMs = ($whiteMs - $spent) + $incMs;
                 } else {
-                    $blackMs = ($game->last_move_at ? $blackMs - $elapsed * 1000 : $blackMs) + $incMs;
+                    $blackMs = ($blackMs - $spent) + $incMs;
                 }
 
                 $cq = $db->getQuery(true)
@@ -363,6 +372,7 @@ class BoardModel extends BaseDatabaseModel
                     ->set($db->quoteName('white_ms') . ' = ' . (int) max(0, $whiteMs))
                     ->set($db->quoteName('black_ms') . ' = ' . (int) max(0, $blackMs))
                     ->set($db->quoteName('last_move_at') . ' = ' . $db->quote($nowSql))
+                    ->set($db->quoteName('last_move_ms') . ' = ' . $this->nowMs())
                     ->where($db->quoteName('id') . ' = ' . (int) $gameId);
                 $db->setQuery($cq);
                 $db->execute();
@@ -439,6 +449,34 @@ class BoardModel extends BaseDatabaseModel
         static $map = [1 => 2, 5 => 5, 10 => 10, 30 => 20, 60 => 30];
 
         return $map[$tcMin] ?? 0;
+    }
+
+    /** Epoch milliseconds, immune to server/session timezone drift. */
+    private function nowMs(): int
+    {
+        return (int) round(microtime(true) * 1000);
+    }
+
+    /** Elapsed ms since the stored turn baseline (ms column preferred). */
+    private function elapsedMs(object $game): int
+    {
+        $base = (int) ($game->last_move_ms ?? 0);
+
+        if ($base > 0) {
+            return max(0, $this->nowMs() - $base);
+        }
+
+        if (!empty($game->last_move_at)) {
+            return $this->elapsedSeconds($game->last_move_at) * 1000;
+        }
+
+        return 0;
+    }
+
+    /** True when a stored turn baseline exists. */
+    private function hasBaseline(object $game): bool
+    {
+        return (int) ($game->last_move_ms ?? 0) > 0 || !empty($game->last_move_at);
     }
 
     private function elapsedSeconds(?string $since): int
@@ -650,5 +688,235 @@ class BoardModel extends BaseDatabaseModel
         }
 
         return ['ok' => false, 'error' => 'Unknown action.', 'code' => 400];
+    }
+
+    // ------------------------------------------------------------------
+    // Match chat: both players may post, everyone else may read.
+    // ------------------------------------------------------------------
+
+    private function chatSeat(object $game, int $userId): string
+    {
+        if ($userId !== 0 && $userId === (int) $game->white_user_id) {
+            return 'w';
+        }
+
+        if ($userId !== 0 && $userId === (int) $game->black_user_id) {
+            return 'b';
+        }
+
+        return '';
+    }
+
+    private function chatName(int $userId): string
+    {
+        if ($userId === 0) {
+            return 'Guest';
+        }
+
+        $db = $this->getDbo();
+        $q  = $db->getQuery(true)
+            ->select($db->quoteName('username'))
+            ->from($db->quoteName('#__users'))
+            ->where($db->quoteName('id') . ' = ' . (int) $userId);
+        $db->setQuery($q);
+
+        return (string) ($db->loadResult() ?: 'Guest');
+    }
+
+    public function getChat(int $gameId, int $after, int $userId): array
+    {
+        $game = $this->getGame($gameId);
+
+        if (!$game) {
+            return ['ok' => false, 'error' => 'Game not found.', 'code' => 404];
+        }
+
+        $db   = $this->getDbo();
+        $seat = $this->chatSeat($game, $userId);
+        $q    = $db->getQuery(true)
+            ->select(['id', 'user_id', 'handle', 'color', 'message', 'created'])
+            ->from($db->quoteName('#__ymmudechess_chat'))
+            ->where($db->quoteName('game_id') . ' = ' . (int) $gameId);
+
+        if ($after > 0) {
+            $q->where($db->quoteName('id') . ' > ' . (int) $after)
+                ->order($db->quoteName('id') . ' ASC');
+            $q->setLimit(200);
+        } else {
+            $q->order($db->quoteName('id') . ' DESC');
+            $q->setLimit(100);
+        }
+
+        try {
+            $db->setQuery($q);
+            $rows = $db->loadObjectList() ?: [];
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'error' => 'Chat unavailable.', 'code' => 500];
+        }
+
+        if ($after <= 0) {
+            $rows = array_reverse($rows);
+        }
+
+        $lastId   = $after;
+        $messages = [];
+
+        foreach ($rows as $r) {
+            $lastId     = max($lastId, (int) $r->id);
+            $messages[] = [
+                'id'      => (int) $r->id,
+                'user_id' => (int) $r->user_id,
+                'handle'  => (string) $r->handle,
+                'color'   => (string) $r->color,
+                'message' => (string) $r->message,
+                'created' => (string) $r->created,
+                'mine'    => $userId !== 0 && (int) $r->user_id === $userId,
+            ];
+        }
+
+        $canPost = $seat !== '';
+        $notice  = '';
+
+        if ((string) $game->type === 'bot') {
+            $canPost = false;
+            $notice  = \Joomla\CMS\Language\Text::_('COM_YMMUDECHESS_CHAT_BOT');
+        } elseif ($userId === 0) {
+            $notice = \Joomla\CMS\Language\Text::_('COM_YMMUDECHESS_CHAT_LOGIN');
+        } elseif (!$canPost) {
+            $notice = \Joomla\CMS\Language\Text::_('COM_YMMUDECHESS_CHAT_SPECTATOR');
+        }
+
+        return [
+            'ok'       => true,
+            'game_id'  => (int) $gameId,
+            'type'     => (string) $game->type,
+            'seat'     => $seat,
+            'can_post' => $canPost,
+            'notice'   => $notice,
+            'my_name'  => $after > 0 ? '' : $this->chatName($userId),
+            'messages' => $messages,
+            'last_id'  => (int) $lastId,
+        ];
+    }
+
+    public function postChat(int $gameId, string $message, int $userId): array
+    {
+        $game = $this->getGame($gameId);
+
+        if (!$game) {
+            return ['ok' => false, 'error' => 'Game not found.', 'code' => 404];
+        }
+
+        if ($userId === 0) {
+            return [
+                'ok'    => false,
+                'error' => \Joomla\CMS\Language\Text::_('COM_YMMUDECHESS_CHAT_LOGIN'),
+                'code'  => 403,
+            ];
+        }
+
+        if ((string) $game->type === 'bot') {
+            return [
+                'ok'    => false,
+                'error' => \Joomla\CMS\Language\Text::_('COM_YMMUDECHESS_CHAT_BOT'),
+                'code'  => 403,
+            ];
+        }
+
+        $seat = $this->chatSeat($game, $userId);
+
+        if ($seat === '') {
+            return [
+                'ok'    => false,
+                'error' => \Joomla\CMS\Language\Text::_('COM_YMMUDECHESS_CHAT_SPECTATOR'),
+                'code'  => 403,
+            ];
+        }
+
+        $text = preg_replace('/\s+/u', ' ', $message);
+        $text = trim($text === null ? $message : $text);
+
+        if ($text === '') {
+            return [
+                'ok'    => false,
+                'error' => \Joomla\CMS\Language\Text::_('COM_YMMUDECHESS_CHAT_ERROR_EMPTY'),
+                'code'  => 400,
+            ];
+        }
+
+        if (mb_strlen($text, 'UTF-8') > 500) {
+            return [
+                'ok'    => false,
+                'error' => \Joomla\CMS\Language\Text::_('COM_YMMUDECHESS_CHAT_ERROR_LONG'),
+                'code'  => 400,
+            ];
+        }
+
+        $db  = $this->getDbo();
+        $now = $this->now();
+
+        try {
+            $cq = $db->getQuery(true)
+                ->select('COUNT(*)')
+                ->from($db->quoteName('#__ymmudechess_chat'))
+                ->where($db->quoteName('game_id') . ' = ' . (int) $gameId);
+            $db->setQuery($cq);
+
+            if ((int) $db->loadResult() >= 500) {
+                return [
+                    'ok'    => false,
+                    'error' => \Joomla\CMS\Language\Text::_('COM_YMMUDECHESS_CHAT_ERROR_FULL'),
+                    'code'  => 429,
+                ];
+            }
+
+            $lq = $db->getQuery(true)
+                ->select($db->quoteName('created'))
+                ->from($db->quoteName('#__ymmudechess_chat'))
+                ->where($db->quoteName('game_id') . ' = ' . (int) $gameId)
+                ->where($db->quoteName('user_id') . ' = ' . (int) $userId)
+                ->order($db->quoteName('id') . ' DESC');
+            $lq->setLimit(1);
+            $db->setQuery($lq);
+            $last = $db->loadResult();
+
+            if ($last && (strtotime($now) - strtotime((string) $last)) < 2) {
+                return [
+                    'ok'    => false,
+                    'error' => \Joomla\CMS\Language\Text::_('COM_YMMUDECHESS_CHAT_ERROR_RATE'),
+                    'code'  => 429,
+                ];
+            }
+
+            $handle = $this->chatName($userId);
+            $cols   = ['game_id', 'user_id', 'handle', 'color', 'message', 'created'];
+            $vals   = [
+                (int) $gameId,
+                (int) $userId,
+                $db->quote($handle),
+                $db->quote($seat),
+                $db->quote($text),
+                $db->quote($now),
+            ];
+
+            $iq = $db->getQuery(true)
+                ->insert($db->quoteName('#__ymmudechess_chat'))
+                ->columns($db->quoteName($cols))
+                ->values(implode(',', $vals));
+            $db->setQuery($iq);
+            $db->execute();
+            $newId = (int) $db->insertid();
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'error' => 'Chat send failed: ' . $e->getMessage(), 'code' => 500];
+        }
+
+        return [
+            'ok'      => true,
+            'id'      => $newId,
+            'handle'  => $handle,
+            'color'   => $seat,
+            'message' => $text,
+            'created' => $now,
+        ];
     }
 }

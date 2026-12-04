@@ -38,6 +38,8 @@ CREATE TABLE IF NOT EXISTS `#__ymmudechess_moves` (
   KEY `idx_game_seq` (`game_id`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+ALTER TABLE `#__ymmudechess_games` ADD COLUMN IF NOT EXISTS `last_move_ms` BIGINT NOT NULL DEFAULT 0;
+
 CREATE TABLE IF NOT EXISTS `#__ymmudechess_players` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `user_id` INT UNSIGNED NOT NULL,
@@ -50,4 +52,17 @@ CREATE TABLE IF NOT EXISTS `#__ymmudechess_players` (
   `last_seen` DATETIME NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `idx_user` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__ymmudechess_chat` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `game_id` INT UNSIGNED NOT NULL,
+  `user_id` INT UNSIGNED NOT NULL,
+  `handle` VARCHAR(150) NOT NULL,
+  `color` CHAR(1) NOT NULL DEFAULT '',
+  `message` VARCHAR(500) NOT NULL,
+  `created` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_game_seq` (`game_id`,`id`),
+  KEY `idx_game_user` (`game_id`,`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

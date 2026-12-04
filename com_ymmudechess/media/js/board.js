@@ -79,6 +79,12 @@
         }
     }
 
+    function fenTurn(fen) {
+        const parts = String(fen || '').trim().split(/\s+/);
+
+        return parts[1] === 'b' ? 'b' : 'w';
+    }
+
     function syncClock(d) {
         const t = d && d.clock;
 
@@ -89,7 +95,7 @@
         clkOn = true;
         clkW = t.white_ms;
         clkB = t.black_ms;
-        clkTurn = d.turn || 'w';
+        clkTurn = d.turn === 'b' || d.turn === 'w' ? d.turn : fenTurn(d.current_fen);
         clkBase = performance.now();
         renderClock();
     }
@@ -574,6 +580,203 @@
         runAction(action);
     });
 
+    // ---------------- match chat (independent of board polling) ----------------
+    let chatAfter = 0;
+    let chatTimer = null;
+    let chatBusy = false;
+    let chatFirst = true;
+    let chatCanPost = false;
+
+    function chatEl(id) {
+        return document.getElementById(id);
+    }
+
+    function chatNotice(text) {
+        const el = chatEl('ymm-chat-notice');
+
+        if (!el) {
+            return;
+        }
+
+        el.textContent = text || '';
+        el.style.display = text ? 'block' : 'none';
+    }
+
+    function chatSetEnabled(on) {
+        const input = chatEl('ymm-chat-input');
+        const send = chatEl('ymm-chat-send');
+
+        if (input) {
+            input.disabled = !on;
+        }
+
+        if (send) {
+            send.disabled = !on;
+        }
+    }
+
+    function chatTime(sql) {
+        if (!sql) {
+            return '';
+        }
+
+        const d = new Date(String(sql).replace(' ', 'T') + 'Z');
+
+        if (isNaN(d.getTime())) {
+            return '';
+        }
+
+        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function chatLine(m) {
+        const row = document.createElement('div');
+        row.className = 'ymm-chat-msg' + (m.mine ? ' mine' : '')
+            + (m.color === 'w' ? ' white' : (m.color === 'b' ? ' black' : ''));
+
+        const meta = document.createElement('div');
+        meta.className = 'ymm-chat-meta';
+
+        const who = document.createElement('span');
+        who.className = 'ymm-chat-who';
+        who.textContent = m.handle || 'Guest';
+
+        const when = document.createElement('span');
+        when.className = 'ymm-chat-when';
+        when.textContent = chatTime(m.created);
+
+        meta.appendChild(who);
+        meta.appendChild(when);
+
+        const body = document.createElement('div');
+        body.className = 'ymm-chat-text';
+        body.textContent = m.message;
+
+        row.appendChild(meta);
+        row.appendChild(body);
+
+        return row;
+    }
+
+    function chatSchedule(delay) {
+        if (chatTimer) {
+            clearTimeout(chatTimer);
+        }
+
+        chatTimer = setTimeout(chatFetch, typeof delay === 'number' ? delay : (cfg.chatPollMs || 3000));
+    }
+
+    async function chatFetch() {
+        const log = chatEl('ymm-chat-log');
+
+        if (!log || chatBusy) {
+            return;
+        }
+
+        chatBusy = true;
+
+        try {
+            const data = await request('chat', {
+                query: '&id=' + encodeURIComponent(cfg.gameId) + '&after=' + chatAfter,
+            });
+
+            if (data && data.ok) {
+                chatCanPost = !!data.can_post;
+                chatSetEnabled(chatCanPost);
+                chatNotice(data.notice || '');
+
+                const list = Array.isArray(data.messages) ? data.messages : [];
+
+                if (list.length) {
+                    const empty = log.querySelector('.ymm-chat-empty');
+
+                    if (empty) {
+                        empty.remove();
+                    }
+
+                    const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+                    list.forEach(function (m) { log.appendChild(chatLine(m)); });
+
+                    if (chatFirst || atBottom) {
+                        log.scrollTop = log.scrollHeight;
+                    }
+                } else if (chatFirst) {
+                    const empty = document.createElement('div');
+                    empty.className = 'ymm-chat-empty';
+                    empty.textContent = log.dataset.empty || '';
+                    log.appendChild(empty);
+                }
+
+                chatAfter = Math.max(chatAfter, Number(data.last_id || 0));
+                chatFirst = false;
+            }
+        } catch (e) {
+            // transient network failure: keep polling, never kill the chat
+        } finally {
+            chatBusy = false;
+            chatSchedule();
+        }
+    }
+
+    async function chatSend(event) {
+        event.preventDefault();
+
+        const input = chatEl('ymm-chat-input');
+        const send = chatEl('ymm-chat-send');
+        const log = chatEl('ymm-chat-log');
+
+        if (!input || !chatCanPost) {
+            return;
+        }
+
+        const text = input.value.trim();
+
+        if (!text) {
+            input.focus();
+
+            return;
+        }
+
+        if (send) {
+            send.disabled = true;
+        }
+
+        try {
+            const res = await request('chatsend', { method: 'POST', token: true, body: { message: text } });
+
+            if (res && res.ok) {
+                input.value = '';
+                chatNotice('');
+                chatSchedule(150);
+            } else {
+                chatNotice((res && res.error) || (log && log.dataset.failed) || 'Could not send message.');
+            }
+        } catch (e) {
+            chatNotice((log && log.dataset.failed) || 'Could not send message.');
+        } finally {
+            if (send) {
+                send.disabled = !chatCanPost;
+            }
+
+            input.focus();
+        }
+    }
+
+    function initChat() {
+        if (!chatEl('ymm-chat-log')) {
+            return;
+        }
+
+        const form = chatEl('ymm-chat-form');
+
+        if (form) {
+            form.addEventListener('submit', chatSend);
+        }
+
+        chatSetEnabled(false);
+        chatFetch();
+    }
+
     async function init() {
         const ChessModule = await import('/media/com_ymmudechess/vendor/cm-chessboard/src/Chessboard.js');
         const ChessJsModule = await import('/media/com_ymmudechess/vendor/chess.js/chess.js');
@@ -611,9 +814,14 @@
         schedulePoll();
     }
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
-    } else {
+    function boot() {
+        initChat();
         init();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot);
+    } else {
+        boot();
     }
 })();

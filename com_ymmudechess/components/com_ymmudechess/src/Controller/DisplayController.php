@@ -11,7 +11,7 @@ use Joomla\CMS\Router\Route;
 
 class DisplayController extends BaseController
 {
-    private const TASK_MAP = ['poll' => 1, 'move' => 1, 'create' => 1, 'action' => 1];
+    private const TASK_MAP = ['poll' => 1, 'move' => 1, 'create' => 1, 'action' => 1, 'chat' => 1, 'chatsend' => 1];
 
     public function display($cachable = false, $urlparams = [])
     {
