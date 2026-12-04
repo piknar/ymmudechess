@@ -1,18 +1,18 @@
 {
     "name": "com_ymmudechess",
-    "version": "1.0.0",
+    "version": "1.0.11",
     "assets": [
         {
             "name": "com_ymmudechess.site",
             "type": "style",
             "uri": "com_ymmudechess/site.css",
-            "version": "1.0.8"
+            "version": "1.0.11"
         },
         {
             "name": "com_ymmudechess.chessboard",
             "type": "style",
             "uri": "com_ymmudechess/vendor/cm-chessboard/assets/chessboard.css",
-            "version": "1.0.8"
+            "version": "1.0.11"
         },
         {
             "name": "com_ymmudechess.board",
@@ -21,7 +21,7 @@
             "dependencies": [
                 "core"
             ],
-            "version": "1.0.8"
+            "version": "1.0.11"
         }
     ]
 }
